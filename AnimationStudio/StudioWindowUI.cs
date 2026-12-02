@@ -459,7 +459,7 @@ namespace AnimationStudio
         }
         private void DrawTimelinePanel()
         {
-            GUILayout.BeginVertical(GUI.skin.box, GUILayout.Width(718), GUILayout.ExpandHeight(true));
+            GUILayout.BeginVertical(GUI.skin.box, GUILayout.Width(680), GUILayout.ExpandHeight(true));
             // Кнопки управления кадрами
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("+ Capture Frame", GUILayout.Width(120)))
@@ -499,7 +499,7 @@ namespace AnimationStudio
                 string title = i == 0
                 ? "Frame 0\n(Start)"
                 : $"Delta {i}\n({kf.frames}f)\n{(kf.bezier != null ? "Bezier" : (kf.easeMode?.ToString() ?? "Inherit"))}";
-                if (GUILayout.Button(title, GUILayout.Width(82), GUILayout.Height(95)))
+                if (GUILayout.Button(title, GUILayout.Width(70), GUILayout.Height(95)))
                 {
                     _session.SelectAndSnap(i);
                 }
@@ -515,11 +515,13 @@ namespace AnimationStudio
 
             // Блок пропов в руках (формат: socket:prefab, например rh weapon:wine_glass)
             GUILayout.BeginHorizontal();
-            GUILayout.Label("R-Hand:", GUILayout.Width(50));
-            _session.RightHandProp = GUILayout.TextField(_session.RightHandProp ?? string.Empty, GUILayout.Width(105));
-            GUILayout.Label("L-Hand:", GUILayout.Width(50));
-            _session.LeftHandProp = GUILayout.TextField(_session.LeftHandProp ?? string.Empty, GUILayout.Width(105));
-            if (GUILayout.Button("Scan", GUILayout.Width(44)))
+            GUILayout.Label("R:", GUILayout.Width(18));
+            _session.RightHandProp = GUILayout.TextField(_session.RightHandProp ?? string.Empty, GUILayout.ExpandWidth(true));
+            GUILayout.Space(4);
+            GUILayout.Label("L:", GUILayout.Width(18));
+            _session.LeftHandProp = GUILayout.TextField(_session.LeftHandProp ?? string.Empty, GUILayout.ExpandWidth(true));
+            GUILayout.Space(4);
+            if (GUILayout.Button("Scan", GUILayout.Width(46)))
             {
                 _session.ScanHandProps();
             }
@@ -538,7 +540,7 @@ namespace AnimationStudio
             var delta = _session.Keyframes[idx];
             GUILayout.BeginHorizontal();
             // Левая колонка инспектора: длительность и режим сглаживания
-            GUILayout.BeginVertical(GUILayout.Width(190));
+            GUILayout.BeginVertical(GUILayout.Width(228));
             GUILayout.Label($"Переход: Delta {idx}");
             GUILayout.BeginHorizontal();
             GUILayout.Label("Frames:", GUILayout.Width(55));
@@ -559,7 +561,7 @@ namespace AnimationStudio
                 float p2y = delta.bezier[3];
                 GUILayout.Label($"P1({p1x:0.00}, {p1y:0.00}) P2({p2x:0.00}, {p2y:0.00})");
                 GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Lin")) delta.bezier = new[] { 0f, 0f, 1f, 1f };
+                if (GUILayout.Button("Linear")) delta.bezier = new[] { 0f, 0f, 1f, 1f };
                 if (GUILayout.Button("Smooth")) delta.bezier = new[] { 0.42f, 0f, 0.58f, 1f };
                 if (GUILayout.Button("Out")) delta.bezier = new[] { 0f, 0f, 0.2f, 1f };
                 if (GUILayout.Button("Bounce")) delta.bezier = new[] { 0.34f, 1.35f, 0.64f, 1f };
