@@ -104,6 +104,19 @@ namespace AnimationStudio
                             });
                             cfg.Save();
                         }
+
+                        // Дедупликация GreyGroups по GroupName (лечит дубликаты от ObjectCreationHandling.Auto)
+                        if (cfg.CurrentProfile.GreyGroups != null)
+                        {
+                            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            int removed = cfg.CurrentProfile.GreyGroups.RemoveAll(
+                                g => g == null || string.IsNullOrEmpty(g.GroupName) || !seen.Add(g.GroupName));
+                            if (removed > 0)
+                            {
+                                cfg.Save();
+                            }
+                        }
+
                         return cfg;
                     }
                 }
@@ -161,6 +174,8 @@ namespace AnimationStudio
                     "rCheekLower", "rCheekUpper", "rEar", "rNasolabialLower",
                     "rNasolabialMiddle", "rNasolabialMouthCorner", "rNasolabialUpper",
                     "rNostril", "rSquintInner", "rSquintOuter",
+                    "upperTeeth", "lowerTeeth", "Nose", "rJawClench", "lJawClench",
+                    "BelowJaw", "Chin", "rLipBelowNose", "lLipBelowNose",
                     "CenterBrow", "MidNoseBridge", "NoseTip",
                     "upperFaceRig", "eyesRoot",
                     "lEye", "lEyelidInner", "lEyelidLower", "lEyelidLowerInner",
@@ -169,8 +184,10 @@ namespace AnimationStudio
                     "rEye", "rEyelidInner", "rEyelidLower", "rEyelidLowerInner",
                     "rEyelidLowerOuter", "rEyelidOuter", "rEyelidUpper",
                     "rEyelidUpperInner", "rEyelidUpperOuter",
-                    "character light group", "spot light group",
-                    "Anus", "Vagina", "labia", "lLabia", "rLabia"
+                    "Rectum", "Vagina", "Colon",
+                    "Left Small Labia 1", "Left Small Labia 2", "Left Small Labia 3", "Left Small Labia 4",
+                    "Right Small Labia1", "Right Small Labia 2", "Right Small Labia 3", "Right Small Labia 4",
+                    "lLabiumMajora1", "lLabiumMajora2", "rLabiumMajora1", "rLabiumMajora2"
                 },
                 WhiteList = new List<string>
                 {
@@ -224,7 +241,7 @@ namespace AnimationStudio
                     {
                         GroupName = "scene_lights",
                         Enabled = false,
-                        Bones = new List<string> { "Point Light (5)", "Point Light (1)" }
+                        Bones = new List<string> { "Point Light (1)", "Point Light (5)", "Point Light (9)" }
                     },
                     new BoneGroupEntry
                     {
@@ -260,9 +277,7 @@ namespace AnimationStudio
                         Enabled = false,
                         Bones = new List<string>
                         {
-                            "rh weapon", "rh spear", "rh polearm", "rh staff",
-                            "lh weapon", "lh shield", "lh bow", "lh dagger",
-                            "back weapon", "hip weapon", "quiver", "bow holster"
+                            "rh", "lh", "shield hand loc", "bow hand loc", "rh axe", "rh spear", "rh twohand", "rh jav"
                         }
                     }
 
