@@ -84,6 +84,26 @@ namespace AnimationStudio
                             cfg.Profiles[cfg.ActiveProfileIndex] = CreateDefaultProfile();
                             cfg.Save();
                         }
+                        else if (!cfg.CurrentProfile.GreyGroups.Exists(g => g != null && g.GroupName == "weapon_sockets"))
+                        {
+                            cfg.CurrentProfile.BlackList?.RemoveAll(b =>
+                                b == "rh weapon" || b == "rh spear" || b == "rh polearm" || b == "rh staff" ||
+                                b == "lh weapon" || b == "lh shield" || b == "lh bow" || b == "lh dagger" ||
+                                b == "back weapon" || b == "hip weapon" || b == "quiver" || b == "bow holster");
+
+                            cfg.CurrentProfile.GreyGroups.Add(new BoneGroupEntry
+                            {
+                                GroupName = "weapon_sockets",
+                                Enabled = false,
+                                Bones = new List<string>
+                              {
+                                  "rh weapon", "rh spear", "rh polearm", "rh staff",
+                                  "lh weapon", "lh shield", "lh bow", "lh dagger",
+                                  "back weapon", "hip weapon", "quiver", "bow holster"
+                              }
+                            });
+                            cfg.Save();
+                        }
                         return cfg;
                     }
                 }
@@ -149,12 +169,8 @@ namespace AnimationStudio
                     "rEye", "rEyelidInner", "rEyelidLower", "rEyelidLowerInner",
                     "rEyelidLowerOuter", "rEyelidOuter", "rEyelidUpper",
                     "rEyelidUpperInner", "rEyelidUpperOuter",
-                    "rh spear", "rh polearm", "rh weapon", "rh staff",
-                    "quiver", "lh bow", "lh shield", "bow holster",
-                    "lh weapon", "lh dagger", "back weapon", "hip weapon",
                     "character light group", "spot light group",
-                    "Anus", "Vagina", "labia", "lLabia", "rLabia",
-                    "PenisBase", "PenisMid", "PenisTip", "Scrotum"
+                    "Anus", "Vagina", "labia", "lLabia", "rLabia"
                 },
                 WhiteList = new List<string>
                 {
@@ -237,7 +253,19 @@ namespace AnimationStudio
                             "rSmallToe1_2", "rSmallToe2", "rSmallToe2_2", "rSmallToe3", "rSmallToe3_2",
                             "rSmallToe4", "rSmallToe4_2"
                         }
+                    },
+                    new BoneGroupEntry
+                    {
+                        GroupName = "weapon_sockets",
+                        Enabled = false,
+                        Bones = new List<string>
+                        {
+                            "rh weapon", "rh spear", "rh polearm", "rh staff",
+                            "lh weapon", "lh shield", "lh bow", "lh dagger",
+                            "back weapon", "hip weapon", "quiver", "bow holster"
+                        }
                     }
+
                 }
             };
         }

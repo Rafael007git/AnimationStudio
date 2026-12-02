@@ -39,6 +39,8 @@ namespace AnimationStudio
         public Vector3 AnchorPos;
         public Vector3 AnchorRot;
         public bool HasAnchor;
+        public string RightHandProp = string.Empty;
+        public string LeftHandProp = string.Empty;
     }
 
     public class StudioSession
@@ -70,6 +72,18 @@ namespace AnimationStudio
         {
             get => ActiveTrack.Reverse;
             set => ActiveTrack.Reverse = value;
+        }
+
+        public string RightHandProp
+        {
+            get => ActiveTrack.RightHandProp;
+            set => ActiveTrack.RightHandProp = value;
+        }
+
+        public string LeftHandProp
+        {
+            get => ActiveTrack.LeftHandProp;
+            set => ActiveTrack.LeftHandProp = value;
         }
 
         public List<KeyframeEntry> Keyframes => ActiveTrack.Keyframes;
@@ -237,6 +251,11 @@ namespace AnimationStudio
                 _anchorPos = ActiveCharacter.transform.localPosition;
                 _anchorRot = ActiveCharacter.transform.localEulerAngles;
                 _hasAnchor = true;
+
+                if (string.IsNullOrWhiteSpace(RightHandProp) && string.IsNullOrWhiteSpace(LeftHandProp))
+                {
+                    ScanHandProps();
+                }
             }
 
             var entry = ReadCurrentSkeleton(ActiveCharacter);
@@ -416,6 +435,8 @@ namespace AnimationStudio
             Rate = data.rate;
             Loop = data.loop;
             Reverse = data.reverse;
+            RightHandProp = data.rightHandProp ?? string.Empty;
+            LeftHandProp = data.leftHandProp ?? string.Empty;
             Keyframes.Clear();
             // Frame 0 (всегда в начале локальных координат якоря)
             var f0 = new KeyframeEntry { rootPos = Vector3.zero, rootRot = Vector3.zero };
@@ -583,6 +604,79 @@ namespace AnimationStudio
             }
         }
 
+        public void ScanHandProps()
+        {
+            RefreshActiveCharacter();
+            if (ActiveCharacter == null) return;
+
+            var cc = ActiveCharacter;
+            RightHandProp = ScanRightHand(cc);
+            LeftHandProp = ScanLeftHand(cc);
+
+            AnimationStudioPlugin.Log?.LogInfo(
+                $"[AnimationStudio] Hand props scanned -> R: '{RightHandProp}', L: '{LeftHandProp}'"
+            );
+        }
+
+        private static string ScanRightHand(CharacterCustomization cc)
+        {
+            Transform[] rightSockets = { cc.rh, cc.rhtwohand, cc.rhaxe, cc.rhspear, cc.rhjav };
+            foreach (var sock in rightSockets)
+            {
+                string found = GetFirstActiveChildName(sock);
+                if (!string.IsNullOrEmpty(found))
+                    return $"{sock.name}:{found}";
+            }
+            return string.Empty;
+        }
+
+        private static string ScanLeftHand(CharacterCustomization cc)
+        {
+            Transform[] leftSockets = { cc.lh, cc.shieldHandLoc, cc.bowHandLoc };
+            foreach (var sock in leftSockets)
+            {
+                string found = GetFirstActiveChildName(sock);
+                if (!string.IsNullOrEmpty(found))
+                    return $"{sock.name}:{found}";
+            }
+            return string.Empty;
+        }
+
+        private static Transform GetPreferredRightSocket(CharacterCustomization cc, Transform wep)
+        {
+            var w = wep.GetComponent<Weapon>();
+            if (w == null) return cc.rh;
+
+            switch (w.weaponType)
+            {
+                case WeaponType.twohand:
+                    return cc.rhtwohand != null ? cc.rhtwohand : cc.rh;
+                case WeaponType.onehandaxe:
+                case WeaponType.onehandhammer:
+                    return cc.rhaxe != null ? cc.rhaxe : cc.rh;
+                case WeaponType.spear:
+                    return cc.rhspear != null ? cc.rhspear : cc.rh;
+                case WeaponType.javelin:
+                    return cc.rhjav != null ? cc.rhjav : cc.rh;
+                default:
+                    return cc.rh;
+            }
+        }
+
+        private static string GetFirstActiveChildName(Transform socket)
+        {
+            if (socket == null) return null;
+            for (int i = 0; i < socket.childCount; i++)
+            {
+                Transform child = socket.GetChild(i);
+                if (child != null && child.gameObject.activeInHierarchy)
+                {
+                    return child.name.Replace("(Clone)", "").Trim();
+                }
+            }
+            return null;
+        }
+
         private void DetachCharacterFromFloor(CharacterCustomization cc)
         {
             if (cc == null || cc.anim == null || RM.code == null || RM.code.genericAvatar == null)
@@ -632,6 +726,8 @@ namespace AnimationStudio
                 rate = track.Rate,
                 loop = track.Loop,
                 reverse = track.Reverse,
+                rightHandProp = string.IsNullOrWhiteSpace(track.RightHandProp) ? null : track.RightHandProp.Trim(),
+                leftHandProp = string.IsNullOrWhiteSpace(track.LeftHandProp) ? null : track.LeftHandProp.Trim(),
                 startPos = ToArr(basePos + f0.rootPos),
                 startRot = ToArr(baseRot + f0.rootRot)
             };

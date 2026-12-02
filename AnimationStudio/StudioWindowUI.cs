@@ -512,6 +512,20 @@ namespace AnimationStudio
         private void DrawInspectorPanel()
         {
             GUILayout.BeginVertical(GUI.skin.box, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));
+
+            // Блок пропов в руках (формат: socket:prefab, например rh weapon:wine_glass)
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("R-Hand:", GUILayout.Width(50));
+            _session.RightHandProp = GUILayout.TextField(_session.RightHandProp ?? string.Empty, GUILayout.Width(105));
+            GUILayout.Label("L-Hand:", GUILayout.Width(50));
+            _session.LeftHandProp = GUILayout.TextField(_session.LeftHandProp ?? string.Empty, GUILayout.Width(105));
+            if (GUILayout.Button("Scan", GUILayout.Width(44)))
+            {
+                _session.ScanHandProps();
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.Space(4);
+
             int idx = _session.SelectedIndex;
             if (idx <= 0 || idx >= _session.Keyframes.Count)
             {
