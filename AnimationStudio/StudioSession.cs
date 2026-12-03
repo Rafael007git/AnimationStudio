@@ -41,6 +41,8 @@ namespace AnimationStudio
         public bool HasAnchor;
         public string RightHandProp = string.Empty;
         public string LeftHandProp = string.Empty;
+        public string RightHandTransform = string.Empty;
+        public string LeftHandTransform = string.Empty;
     }
 
     public class StudioSession
@@ -77,13 +79,27 @@ namespace AnimationStudio
         public string RightHandProp
         {
             get => ActiveTrack.RightHandProp;
-            set => ActiveTrack.RightHandProp = value;
+            set
+            {
+                if (ActiveTrack.RightHandProp != value)
+                {
+                    ActiveTrack.RightHandProp = value;
+                    ActiveTrack.RightHandTransform = string.Empty;
+                }
+            }
         }
 
         public string LeftHandProp
         {
             get => ActiveTrack.LeftHandProp;
-            set => ActiveTrack.LeftHandProp = value;
+            set
+            {
+                if (ActiveTrack.LeftHandProp != value)
+                {
+                    ActiveTrack.LeftHandProp = value;
+                    ActiveTrack.LeftHandTransform = string.Empty;
+                }
+            }
         }
 
         public List<KeyframeEntry> Keyframes => ActiveTrack.Keyframes;
@@ -435,8 +451,12 @@ namespace AnimationStudio
             Rate = data.rate;
             Loop = data.loop;
             Reverse = data.reverse;
-            RightHandProp = data.rightHandProp ?? string.Empty;
-            LeftHandProp = data.leftHandProp ?? string.Empty;
+            SplitPropSpec(data.rightHandProp, out string loadedRProp, out string loadedRTrans);
+            SplitPropSpec(data.leftHandProp, out string loadedLProp, out string loadedLTrans);
+            ActiveTrack.RightHandProp = loadedRProp;
+            ActiveTrack.RightHandTransform = loadedRTrans;
+            ActiveTrack.LeftHandProp = loadedLProp;
+            ActiveTrack.LeftHandTransform = loadedLTrans;
             Keyframes.Clear();
             // Frame 0 (всегда в начале локальных координат якоря)
             var f0 = new KeyframeEntry { rootPos = Vector3.zero, rootRot = Vector3.zero };
@@ -494,6 +514,27 @@ namespace AnimationStudio
             }
             if (SelectedIndex == 0) SelectAndSnap(0);
             AnimationStudioPlugin.Log.LogInfo($"[AnimationStudio] Загружена анимация: {path} (кадров: {Keyframes.Count})");
+        }
+
+        private static void SplitPropSpec(string raw, out string prop, out string transformSuffix)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                prop = string.Empty;
+                transformSuffix = string.Empty;
+                return;
+            }
+            int pipe = raw.IndexOf('|');
+            if (pipe >= 0)
+            {
+                prop = raw.Substring(0, pipe).Trim();
+                transformSuffix = raw.Substring(pipe);
+            }
+            else
+            {
+                prop = raw.Trim();
+                transformSuffix = string.Empty;
+            }
         }
 
         public string[] GetAvailableJsonFiles()
@@ -610,71 +651,79 @@ namespace AnimationStudio
             if (ActiveCharacter == null) return;
 
             var cc = ActiveCharacter;
-            RightHandProp = ScanRightHand(cc);
-            LeftHandProp = ScanLeftHand(cc);
+            ScanRightHand(cc, out string rProp, out string rTransform);
+            ScanLeftHand(cc, out string lProp, out string lTransform);
+
+            ActiveTrack.RightHandProp = rProp;
+            ActiveTrack.RightHandTransform = rTransform;
+            ActiveTrack.LeftHandProp = lProp;
+            ActiveTrack.LeftHandTransform = lTransform;
 
             AnimationStudioPlugin.Log?.LogInfo(
-                $"[AnimationStudio] Hand props scanned -> R: '{RightHandProp}', L: '{LeftHandProp}'"
+                $"[AnimationStudio] Hand props scanned -> R: '{rProp}{rTransform}', L: '{lProp}{lTransform}'"
             );
         }
 
-        private static string ScanRightHand(CharacterCustomization cc)
+        private static void ScanRightHand(CharacterCustomization cc, out string prop, out string transformSuffix)
         {
             Transform[] rightSockets = { cc.rh, cc.rhtwohand, cc.rhaxe, cc.rhspear, cc.rhjav };
             foreach (var sock in rightSockets)
             {
-                string found = GetFirstActiveChildName(sock);
-                if (!string.IsNullOrEmpty(found))
-                    return $"{sock.name}:{found}";
+                if (TryReadSocketProp(sock, out prop, out transformSuffix))
+                    return;
             }
-            return string.Empty;
+            prop = string.Empty;
+            transformSuffix = string.Empty;
         }
 
-        private static string ScanLeftHand(CharacterCustomization cc)
+        private static void ScanLeftHand(CharacterCustomization cc, out string prop, out string transformSuffix)
         {
             Transform[] leftSockets = { cc.lh, cc.shieldHandLoc, cc.bowHandLoc };
             foreach (var sock in leftSockets)
             {
-                string found = GetFirstActiveChildName(sock);
-                if (!string.IsNullOrEmpty(found))
-                    return $"{sock.name}:{found}";
+                if (TryReadSocketProp(sock, out prop, out transformSuffix))
+                    return;
             }
-            return string.Empty;
+            prop = string.Empty;
+            transformSuffix = string.Empty;
         }
 
-        private static Transform GetPreferredRightSocket(CharacterCustomization cc, Transform wep)
+        private static bool TryReadSocketProp(Transform socket, out string prop, out string transformSuffix)
         {
-            var w = wep.GetComponent<Weapon>();
-            if (w == null) return cc.rh;
+            prop = string.Empty;
+            transformSuffix = string.Empty;
+            if (socket == null) return false;
 
-            switch (w.weaponType)
-            {
-                case WeaponType.twohand:
-                    return cc.rhtwohand != null ? cc.rhtwohand : cc.rh;
-                case WeaponType.onehandaxe:
-                case WeaponType.onehandhammer:
-                    return cc.rhaxe != null ? cc.rhaxe : cc.rh;
-                case WeaponType.spear:
-                    return cc.rhspear != null ? cc.rhspear : cc.rh;
-                case WeaponType.javelin:
-                    return cc.rhjav != null ? cc.rhjav : cc.rh;
-                default:
-                    return cc.rh;
-            }
-        }
-
-        private static string GetFirstActiveChildName(Transform socket)
-        {
-            if (socket == null) return null;
             for (int i = 0; i < socket.childCount; i++)
             {
                 Transform child = socket.GetChild(i);
                 if (child != null && child.gameObject.activeInHierarchy)
                 {
-                    return child.name.Replace("(Clone)", "").Trim();
+                    string cleanName = child.name.Replace("(Clone)", "").Trim();
+                    prop = $"{socket.name}:{cleanName}";
+
+                    Vector3 p = child.localPosition;
+                    Vector3 r = child.localEulerAngles;
+                    Vector3 s = child.localScale;
+
+                    bool hasTransform =
+                        p.sqrMagnitude > 1e-8f ||
+                        r.sqrMagnitude > 1e-4f ||
+                        (s - Vector3.one).sqrMagnitude > 1e-6f;
+
+                    if (hasTransform)
+                    {
+                        var inv = System.Globalization.CultureInfo.InvariantCulture;
+                        transformSuffix = string.Format(inv,
+                            "|{0:F4},{1:F4},{2:F4}|{3:F2},{4:F2},{5:F2}|{6:F4},{7:F4},{8:F4}",
+                            p.x, p.y, p.z,
+                            r.x, r.y, r.z,
+                            s.x, s.y, s.z);
+                    }
+                    return true;
                 }
             }
-            return null;
+            return false;
         }
 
         private void DetachCharacterFromFloor(CharacterCustomization cc)
@@ -726,8 +775,8 @@ namespace AnimationStudio
                 rate = track.Rate,
                 loop = track.Loop,
                 reverse = track.Reverse,
-                rightHandProp = string.IsNullOrWhiteSpace(track.RightHandProp) ? null : track.RightHandProp.Trim(),
-                leftHandProp = string.IsNullOrWhiteSpace(track.LeftHandProp) ? null : track.LeftHandProp.Trim(),
+                rightHandProp = string.IsNullOrWhiteSpace(track.RightHandProp) ? null : (track.RightHandProp.Trim() + track.RightHandTransform),
+                leftHandProp = string.IsNullOrWhiteSpace(track.LeftHandProp) ? null : (track.LeftHandProp.Trim() + track.LeftHandTransform),
                 startPos = ToArr(basePos + f0.rootPos),
                 startRot = ToArr(baseRot + f0.rootRot)
             };
