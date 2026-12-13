@@ -66,9 +66,16 @@ namespace AnimationStudio
             _rootObj = new GameObject("AnimationStudio_AnchorMarker");
             Object.DontDestroyOnLoad(_rootObj);
 
-            Shader shader = Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color");
-            Material mat = new Material(shader);
-            mat.color = new Color(0.15f, 0.95f, 0.85f, 0.90f); // Cyan-mint high contrast
+            Shader shader = Shader.Find("Hidden/Internal-Colored")
+                         ?? Shader.Find("Sprites/Default")
+                         ?? Shader.Find("Legacy Shaders/Particles/Alpha Blended Premultiply")
+                         ?? Shader.Find("Standard");
+
+            Material mat = shader != null ? new Material(shader) : null;
+            if (mat != null)
+            {
+                mat.color = new Color(0.15f, 0.95f, 0.85f, 0.90f);
+            }
 
             _crossX = CreateLine("CrossX", mat, 2, 0.006f);
             _crossZ = CreateLine("CrossZ", mat, 2, 0.006f);

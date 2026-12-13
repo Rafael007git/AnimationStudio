@@ -54,6 +54,7 @@ namespace AnimationStudio
 
         private static string ConfigPath => Path.Combine(BepInEx.Paths.ConfigPath, "AnimationStudio_Filters.json");
 
+        [JsonIgnore]
         public BoneFilterProfile CurrentProfile
         {
             get
@@ -75,7 +76,9 @@ namespace AnimationStudio
                 if (File.Exists(ConfigPath))
                 {
                     string json = File.ReadAllText(ConfigPath);
-                    var cfg = JsonConvert.DeserializeObject<BoneFilterConfig>(json);
+                    var settings = new JsonSerializerSettings { ObjectCreationHandling = ObjectCreationHandling.Replace };
+                    var cfg = JsonConvert.DeserializeObject<BoneFilterConfig>(json, settings);
+
                     if (cfg != null && cfg.Profiles != null && cfg.Profiles.Count > 0)
                     {
                         // Auto-upgrade old config format if GreyGroups was empty

@@ -21,6 +21,8 @@ namespace AnimationStudio
         private string _loadSearchFilter = string.Empty;
         private string[] _cachedJsonFiles = Array.Empty<string>();
         private readonly Dictionary<string, Texture2D> _loadedThumbnails = new Dictionary<string, Texture2D>(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _missingThumbnails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private int _thumbnailsLoadedThisFrame;
 
         private GUIStyle _cardLabelStyle;
         private GUIStyle _cardButtonStyle;
@@ -237,7 +239,6 @@ namespace AnimationStudio
             ClearThumbnails();
             _cachedJsonFiles = _session.GetAvailableJsonFiles();
             _loadListScroll = Vector2.zero;
-            LoadThumbnailsForFiles(_cachedJsonFiles);
             _showLoadPopup = true;
         }
 
@@ -257,55 +258,53 @@ namespace AnimationStudio
                 }
             }
             _loadedThumbnails.Clear();
+            _missingThumbnails.Clear();
         }
 
-        private void LoadThumbnailsForFiles(string[] animNames)
+        private Texture2D GetOrLoadThumbnail(string animName)
         {
-            if (animNames == null) return;
+            if (string.IsNullOrEmpty(animName)) return null;
+            if (_loadedThumbnails.TryGetValue(animName, out Texture2D cached)) return cached;
+            if (_missingThumbnails.Contains(animName)) return null;
+
+            if (Event.current == null || Event.current.type != EventType.Repaint) return null;
+            if (_thumbnailsLoadedThisFrame >= 3) return null;
 
             string poseAnimDir = Path.Combine(BepInEx.Paths.PluginPath, "PoseAnimations");
-            string customAnimDir = ConfigManager.CustomAnimsPath;
+            string pngPath = Path.Combine(poseAnimDir, $"{animName}.png");
 
-            string[] searchDirs = new[]
+            if (!File.Exists(pngPath))
             {
-                Path.Combine(poseAnimDir, "icons"),
-                poseAnimDir,
-                Path.Combine(customAnimDir, "icons"),
-                customAnimDir
-            };
-
-            foreach (string animName in animNames)
-            {
-                if (string.IsNullOrEmpty(animName) || _loadedThumbnails.ContainsKey(animName))
-                    continue;
-                foreach (string dir in searchDirs)
-                {
-                    if (string.IsNullOrEmpty(dir)) continue;
-                    string pngPath = Path.Combine(dir, $"{animName}.png");
-                    if (File.Exists(pngPath))
-                    {
-                        try
-                        {
-                            byte[] bytes = File.ReadAllBytes(pngPath);
-                            Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-                            if (tex.LoadImage(bytes))
-                            {
-                                tex.name = animName;
-                                _loadedThumbnails[animName] = tex;
-                                break;
-                            }
-                            UnityEngine.Object.Destroy(tex);
-                        }
-                        catch (Exception ex)
-                        {
-                            AnimationStudioPlugin.Log?.LogWarning($"[AnimationStudio] Failed to load icon '{pngPath}': {ex.Message}");
-                        }
-                    }
-                }
+                _missingThumbnails.Add(animName);
+                return null;
             }
+
+            try
+            {
+                _thumbnailsLoadedThisFrame++;
+                byte[] bytes = File.ReadAllBytes(pngPath);
+                Texture2D tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                if (tex.LoadImage(bytes))
+                {
+                    tex.name = animName;
+                    _loadedThumbnails[animName] = tex;
+                    return tex;
+                }
+                UnityEngine.Object.Destroy(tex);
+            }
+            catch (Exception ex)
+            {
+                AnimationStudioPlugin.Log?.LogWarning($"[AnimationStudio] Failed to load icon '{pngPath}': {ex.Message}");
+            }
+
+            _missingThumbnails.Add(animName);
+            return null;
         }
+
         private void DrawLoadGalleryContents(int id)
         {
+            _thumbnailsLoadedThisFrame = 0;
+
             if (_cardLabelStyle == null)
             {
                 _cardLabelStyle = new GUIStyle(GUI.skin.label)
@@ -372,7 +371,7 @@ namespace AnimationStudio
                         continue;
                     }
                     string animName = visibleFiles[idx];
-                    _loadedThumbnails.TryGetValue(animName, out Texture2D iconTex);
+                    Texture2D iconTex = GetOrLoadThumbnail(animName);
                     Rect cardRect = GUILayoutUtility.GetRect(cardWidth, cardHeight, GUILayout.Width(cardWidth), GUILayout.Height(cardHeight));
                     bool clicked = GUI.Button(cardRect, GUIContent.none, _cardButtonStyle);
                     Rect imgRect = new Rect(cardRect.x + 4f, cardRect.y + 4f, iconSize, iconSize);
