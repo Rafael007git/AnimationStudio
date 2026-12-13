@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace AnimationStudio
 {
-    [BepInPlugin("com.lorifel007.animationstudio", "Animation Studio", "0.1.9")]
+    [BepInPlugin("com.lorifel007.animationstudio", "Animation Studio", "0.1.10")]
     [BepInDependency("com.lorifel007.furnitureanimations", BepInDependency.DependencyFlags.HardDependency)]
     public class AnimationStudioPlugin : BaseUnityPlugin
     {
@@ -20,6 +20,13 @@ namespace AnimationStudio
 
         private StudioWindowUI _windowUI;
         private bool _wasFreePoseOpen = false;
+
+        // Loading progress
+        private int _initStage = 0; // 0 = не начато, 1..3 = этапы загрузки, 4 = готово
+        private float _initProgress = 0f;
+        private string _initStatusText = "";
+        private Texture2D _progressBgTex;
+        private Texture2D _progressFillTex;
 
         private void Awake()
         {
@@ -74,16 +81,29 @@ namespace AnimationStudio
                                   Global.code.uiFreePose != null &&
                                   Global.code.uiFreePose.gameObject.activeInHierarchy;
 
+            // Пошаговая инициализация с отрисовкой прогресс-бара между кадрами
+            if (_initStage >= 1 && _initStage <= 4)
+            {
+                RunNextInitStage();
+                return;
+            }
+
             if (Input.GetKeyDown(ToggleWindowKey.Value))
             {
                 if (isFreePoseOpen || (_windowUI != null && _windowUI.IsVisible))
                 {
-                    EnsureInitialized();
-                    _windowUI.ToggleVisible();
+                    if (_initStage == 0)
+                    {
+                        _initStage = 1;
+                        _initProgress = 0.15f;
+                        _initStatusText = "First-time initialization (once per game session) may take up to 1 minute.\nPlease wait and DO NOT click the window...";
+                        return;
+                    }
+
+                    _windowUI?.ToggleVisible();
                 }
             }
 
-            // Пока студия ни разу не открывалась — полный сон, ноль нагрузки на игру
             if (Session == null || _windowUI == null) return;
 
             if (_wasFreePoseOpen && !isFreePoseOpen)
@@ -98,25 +118,72 @@ namespace AnimationStudio
 
             if (_windowUI.IsVisible)
             {
-                TraceCrash("4. Before RefreshActiveCharacter()");
                 Session.RefreshActiveCharacter();
-                TraceCrash("5. After RefreshActiveCharacter()");
             }
 
-            TraceCrash("6. Before UpdateAnchorAndGizmo()");
             Session.UpdateAnchorAndGizmo(_windowUI.IsVisible);
-            TraceCrash("7. After UpdateAnchorAndGizmo()");
+        }
 
+        private void RunNextInitStage()
+        {
+            if (_initStage == 1)
+            {
+                // Пропускаем 1 кадр, чтобы OnGUI гарантированно вывел предупреждение на экран до фриза
+                _initStage = 2;
+                _initProgress = 0.25f;
+            }
+            else if (_initStage == 2)
+            {
+                // Тяжёлый этап: создание сессии и прогрев Newtonsoft.Json
+                Session = new StudioSession();
+                _initStage = 3;
+                _initProgress = 0.70f;
+                _initStatusText = "Warming up animation serializer...\nPlease wait and DO NOT click the window...";
+            }
+            else if (_initStage == 3)
+            {
+                try
+                {
+                    var dummy = new System.Collections.Generic.Dictionary<string, float[]>
+                    {
+                        { "warmup", new float[] { 0f, 0f, 0f } }
+                    };
+                    string json = Newtonsoft.Json.JsonConvert.SerializeObject(dummy);
+                    Newtonsoft.Json.JsonConvert.DeserializeObject<System.Collections.Generic.Dictionary<string, float[]>>(json);
+                }
+                catch { }
+
+                _initStage = 4;
+                _initProgress = 0.90f;
+                _initStatusText = "Building Animation Studio interface...";
+            }
+            else if (_initStage == 4)
+            {
+                _windowUI = new StudioWindowUI(Session);
+                _windowUI.SetVisible(true);
+                _initStage = 5;
+                _initProgress = 1f;
+                _initStatusText = "";
+            }
         }
 
         private void OnDestroy()
         {
             _windowUI?.SaveWindowPositionToConfig();
             Session?.UpdateAnchorAndGizmo(false);
+
+            if (_progressBgTex != null) Destroy(_progressBgTex);
+            if (_progressFillTex != null) Destroy(_progressFillTex);
         }
 
         private void OnGUI()
         {
+            if (_initStage >= 1 && _initStage <= 4)
+            {
+                DrawLoadingOverlay();
+                return;
+            }
+
             if (_windowUI == null || !_windowUI.IsVisible) return;
 
             TraceCrash("8. Before _windowUI.Draw()");
@@ -132,5 +199,45 @@ namespace AnimationStudio
                 }
             }
         }
+
+        private void DrawLoadingOverlay()
+        {
+            if (_progressBgTex == null)
+            {
+                _progressBgTex = new Texture2D(1, 1);
+                _progressBgTex.SetPixel(0, 0, new Color(0.10f, 0.11f, 0.14f, 0.95f));
+                _progressBgTex.Apply();
+            }
+            if (_progressFillTex == null)
+            {
+                _progressFillTex = new Texture2D(1, 1);
+                _progressFillTex.SetPixel(0, 0, new Color(0.24f, 0.68f, 0.92f, 1f));
+                _progressFillTex.Apply();
+            }
+
+            float boxW = 550f;
+            float boxH = 120f;
+            Rect boxRect = new Rect((Screen.width - boxW) * 0.5f, (Screen.height - boxH) * 0.5f, boxW, boxH);
+
+            GUI.DrawTexture(boxRect, _progressBgTex);
+
+            GUIStyle labelStyle = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleCenter,
+                fontSize = 14,
+                fontStyle = FontStyle.Bold,
+                wordWrap = true
+            };
+            labelStyle.normal.textColor = Color.white;
+
+            GUI.Label(new Rect(boxRect.x + 16f, boxRect.y + 12f, boxW - 32f, 46f), _initStatusText, labelStyle);
+
+            Rect barBg = new Rect(boxRect.x + 24f, boxRect.y + 68f, boxW - 48f, 18f);
+            GUI.Box(barBg, GUIContent.none);
+
+            Rect barFill = new Rect(barBg.x + 2f, barBg.y + 2f, (barBg.width - 4f) * Mathf.Clamp01(_initProgress), barBg.height - 4f);
+            GUI.DrawTexture(barFill, _progressFillTex);
+        }
+
     }
 }
