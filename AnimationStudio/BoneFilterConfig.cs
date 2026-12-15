@@ -100,8 +100,7 @@ namespace AnimationStudio
                                 Enabled = false,
                                 Bones = new List<string>
                               {
-                                  "rh weapon", "rh spear", "rh polearm", "rh staff",
-                                  "lh weapon", "lh shield", "lh bow", "lh dagger",
+                                  "rh", "lh", "shield hand loc", "bow hand loc", "rh axe", "rh spear", "rh twohand", "rh jav",
                                   "back weapon", "hip weapon", "quiver", "bow holster"
                               }
                             });
