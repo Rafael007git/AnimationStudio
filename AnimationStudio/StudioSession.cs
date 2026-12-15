@@ -731,6 +731,24 @@ namespace AnimationStudio
             if (cc == null || cc.anim == null || RM.code == null || RM.code.genericAvatar == null)
                 return;
 
+            // Сохраняем текущую позу (корень + все кости), чтобы отвязка от пола не сбрасывала её в T-pose/дефолт
+            Vector3 savedRootPos = cc.transform.localPosition;
+            Vector3 savedRootRot = cc.transform.localEulerAngles;
+            var savedBones = new Dictionary<Transform, BonePose>();
+
+            if (cc.bonesNeedSave != null)
+            {
+                foreach (Transform t in cc.bonesNeedSave)
+                {
+                    if (t == null || t == cc.transform) continue;
+                    savedBones[t] = new BonePose
+                    {
+                        pos = t.localPosition,
+                        rot = t.localEulerAngles
+                    };
+                }
+            }
+
             var uiFreePose = Global.code != null ? Global.code.uiFreePose : null;
             if (uiFreePose != null)
             {
@@ -754,6 +772,23 @@ namespace AnimationStudio
                 finally
                 {
                     uiFreePose.selectedCharacter = prevSelected;
+
+                    if (!uiFreePose.isCustomPoseMode)
+                    {
+                        uiFreePose.LetRuntimeTransformRun();
+                    }
+
+                    // Восстанавливаем исходную позу поверх genericAvatar
+                    cc.transform.localPosition = savedRootPos;
+                    cc.transform.localEulerAngles = savedRootRot;
+                    foreach (var kv in savedBones)
+                    {
+                        if (kv.Key != null)
+                        {
+                            kv.Key.localPosition = kv.Value.pos;
+                            kv.Key.localEulerAngles = kv.Value.rot;
+                        }
+                    }
                 }
             }
             else
