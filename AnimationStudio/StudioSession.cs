@@ -815,11 +815,13 @@ namespace AnimationStudio
                 startPos = ToArr(basePos + f0.rootPos),
                 startRot = ToArr(baseRot + f0.rootRot)
             };
+
             // 1. Собираем все уникальные кости и проверяем по активному профилю фильтра
             var allBones = new HashSet<string>();
             foreach (var kf in keyframes)
                 foreach (var b in kf.bones.Keys)
                     allBones.Add(b);
+
             var approvedBones = new List<string>();
             foreach (var boneName in allBones)
             {
@@ -828,7 +830,8 @@ namespace AnimationStudio
                     approvedBones.Add(boneName);
                 }
             }
-            // 2. Заполняем boneStartDict для всех прошедших фильтр костей
+
+            // 2. Заполняем boneStartDict для всех прошедших фильтр костей (стартовая поза фиксируется полностью)
             foreach (var boneName in approvedBones)
             {
                 if (f0.bones.TryGetValue(boneName, out var startPose))
@@ -836,7 +839,18 @@ namespace AnimationStudio
                     data.boneStartDict[boneName] = new BoneDelta(ToArr(startPose.pos), ToArr(startPose.rot));
                 }
             }
-            // 3. Строим бесшовную цепочку дельт с выпрямлением углов
+
+            // 3. Для дельт оставляем только те кости, которые реально двигались на протяжении таймлайна
+            var animatedBones = new List<string>();
+            foreach (var boneName in approvedBones)
+            {
+                if (CheckBoneMovedAcrossTimeline(keyframes, boneName, minAngle: 0.05f, minPos: 0.0005f))
+                {
+                    animatedBones.Add(boneName);
+                }
+            }
+
+            // 4. Строим бесшовную цепочку дельт только для анимированных костей
             for (int i = 1; i < keyframes.Count; i++)
             {
                 var curr = keyframes[i];
@@ -848,23 +862,26 @@ namespace AnimationStudio
                     endPosDelta = ToArr(curr.rootPos - f0.rootPos),
                     endRotDelta = ToArr(curr.rootRot - f0.rootRot)
                 };
-                foreach (var boneName in approvedBones)
+
+                foreach (var boneName in animatedBones)
                 {
                     // Берем точку старта строго из финиша предыдущей дельты (или boneStartDict)
                     float[] prevPos = (i > 1 && data.deltas[i - 2].boneDatas.TryGetValue(boneName, out var prevDelta))
-                    ? prevDelta.endPos
-                    : (data.boneStartDict.TryGetValue(boneName, out var bStart) ? bStart.endPos : null);
+                        ? prevDelta.endPos
+                        : (data.boneStartDict.TryGetValue(boneName, out var bStart) ? bStart.endPos : null);
                     float[] prevRot = (i > 1 && data.deltas[i - 2].boneDatas.TryGetValue(boneName, out var prevDeltaR))
-                    ? prevDeltaR.endRot
-                    : (data.boneStartDict.TryGetValue(boneName, out var bStartR) ? bStartR.endRot : null);
+                        ? prevDeltaR.endRot
+                        : (data.boneStartDict.TryGetValue(boneName, out var bStartR) ? bStartR.endRot : null);
+
                     if (prevPos == null || prevRot == null) continue;
+
                     if (curr.bones.TryGetValue(boneName, out var targetPose))
                     {
                         delta.boneDatas[boneName] = new BoneDelta(
-                        prevPos,
-                        ToArr(targetPose.pos),
-                        prevRot,
-                        ToArr(targetPose.rot)
+                            prevPos,
+                            ToArr(targetPose.pos),
+                            prevRot,
+                            ToArr(targetPose.rot)
                         );
                     }
                     else
@@ -873,17 +890,31 @@ namespace AnimationStudio
                         delta.boneDatas[boneName] = new BoneDelta(prevPos, prevPos, prevRot, prevRot);
                     }
                 }
+
                 data.deltas.Add(delta);
             }
+
             return data;
         }
-        private bool CheckBoneMovedAcrossTimeline(string boneName, float minAngle, float minPos)
+
+        private static bool CheckBoneMovedAcrossTimeline(List<KeyframeEntry> keyframes, string boneName, float minAngle, float minPos)
         {
-            if (Keyframes.Count < 2 || !Keyframes[0].bones.TryGetValue(boneName, out var basePose))
+            if (keyframes == null || keyframes.Count < 2)
                 return false;
-            for (int i = 1; i < Keyframes.Count; i++)
+
+            // Если кость появилась не с 0-го кадра, считаем её изменившейся
+            if (!keyframes[0].bones.TryGetValue(boneName, out var basePose))
             {
-                if (!Keyframes[i].bones.TryGetValue(boneName, out var p)) continue;
+                for (int i = 1; i < keyframes.Count; i++)
+                {
+                    if (keyframes[i].bones.ContainsKey(boneName)) return true;
+                }
+                return false;
+            }
+
+            for (int i = 1; i < keyframes.Count; i++)
+            {
+                if (!keyframes[i].bones.TryGetValue(boneName, out var p)) continue;
                 if (Vector3.Distance(basePose.pos, p.pos) > minPos) return true;
                 if (Mathf.Abs(Mathf.DeltaAngle(basePose.rot.x, p.rot.x)) > minAngle) return true;
                 if (Mathf.Abs(Mathf.DeltaAngle(basePose.rot.y, p.rot.y)) > minAngle) return true;
@@ -891,6 +922,15 @@ namespace AnimationStudio
             }
             return false;
         }
+
+        private static float CleanFloat(float val)
+        {
+            if (Mathf.Abs(val) < 0.0001f) return 0f;
+            return (float)Math.Round(val, 4);
+        }
+
+        private static float[] ToArr(Vector3 v) => new[] { CleanFloat(v.x), CleanFloat(v.y), CleanFloat(v.z) };
+
         private static Vector3 StraightenEuler(Vector3 start, Vector3 end)
         {
             return new Vector3(
@@ -899,7 +939,6 @@ namespace AnimationStudio
             start.z + Mathf.DeltaAngle(start.z, end.z)
             );
         }
-        private static float[] ToArr(Vector3 v) => new[] { v.x, v.y, v.z };
         private static Vector3 FromArr(float[] a) =>
         (a != null && a.Length >= 3) ? new Vector3(a[0], a[1], a[2]) : Vector3.zero;
     }
