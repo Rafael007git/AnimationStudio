@@ -159,9 +159,32 @@ namespace AnimationStudio
         private readonly AnchorGizmoMarker _anchorMarker = new AnchorGizmoMarker();
         private string SaveFolder => Path.Combine(Paths.PluginPath, "PoseAnimations");
 
+        private CharacterCustomization _pendingRestoreChar;
+        private Vector3 _pendingRestoreRootPos;
+        private Vector3 _pendingRestoreRootRot;
+        private Dictionary<Transform, BonePose> _pendingRestoreBones;
+
         public void RefreshActiveCharacter()
         {
             CharacterCustomization target = null;
+
+            if (_pendingRestoreBones != null && _pendingRestoreChar != null)
+            {
+                AnimationStudioPlugin.Log?.LogInfo($"[AnimationStudio] PendingRestore applied for {_pendingRestoreChar.name}, avatar={_pendingRestoreChar.anim?.avatar?.name}, rootPos={_pendingRestoreRootPos}");
+                _pendingRestoreChar.transform.localPosition = _pendingRestoreRootPos;
+                _pendingRestoreChar.transform.localEulerAngles = _pendingRestoreRootRot;
+                foreach (var kv in _pendingRestoreBones)
+                {
+                    if (kv.Key != null)
+                    {
+                        kv.Key.localPosition = kv.Value.pos;
+                        kv.Key.localEulerAngles = kv.Value.rot;
+                    }
+                }
+                _pendingRestoreChar.anim.enabled = false;
+                _pendingRestoreBones = null;
+                _pendingRestoreChar = null;
+            }
 
             // Priority 1: Directly from game's Global.code.uiFreePose singleton
             if (Global.code != null && Global.code.uiFreePose != null && Global.code.uiFreePose.gameObject.activeInHierarchy)
@@ -731,7 +754,8 @@ namespace AnimationStudio
             if (cc == null || cc.anim == null || RM.code == null || RM.code.genericAvatar == null)
                 return;
 
-            // Сохраняем текущую позу (корень + все кости), чтобы отвязка от пола не сбрасывала её в T-pose/дефолт
+            AnimationStudioPlugin.Log?.LogInfo($"[AnimationStudio] DetachCharacterFromFloor called for {cc.name}, current avatar={cc.anim.avatar?.name}, rootPos={cc.transform.localPosition}");
+
             Vector3 savedRootPos = cc.transform.localPosition;
             Vector3 savedRootRot = cc.transform.localEulerAngles;
             var savedBones = new Dictionary<Transform, BonePose>();
@@ -773,12 +797,16 @@ namespace AnimationStudio
                 {
                     uiFreePose.selectedCharacter = prevSelected;
 
+                    // Принудительно прогоняем кадр Animator сейчас, чтобы он не перезаписал кости в конце кадра
+                    cc.anim.enabled = true;
+                    cc.anim.Update(0f);
+
                     if (!uiFreePose.isCustomPoseMode)
                     {
                         uiFreePose.LetRuntimeTransformRun();
                     }
 
-                    // Восстанавливаем исходную позу поверх genericAvatar
+                    // Восстанавливаем исходную позу уже ПОСЛЕ того, как Animator отработал
                     cc.transform.localPosition = savedRootPos;
                     cc.transform.localEulerAngles = savedRootRot;
                     foreach (var kv in savedBones)
@@ -789,6 +817,12 @@ namespace AnimationStudio
                             kv.Key.localEulerAngles = kv.Value.rot;
                         }
                     }
+                    // Выключаем Animator после ребинда genericAvatar, чтобы он не перетирал позу в конце кадра
+                    cc.anim.enabled = false;
+                    _pendingRestoreChar = cc;
+                    _pendingRestoreRootPos = savedRootPos;
+                    _pendingRestoreRootRot = savedRootRot;
+                    _pendingRestoreBones = savedBones;
                 }
             }
             else
