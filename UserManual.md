@@ -77,8 +77,12 @@ When you select any **`Delta`** frame (`Delta 1` and onward), the **Inspector Pa
 
 ## 7. Saving & Loading Animations
 
-* **Save JSON:** Enter a unique animation name in the export field and click **Save**. Your animation is saved as a `.json` file in the plugin's animations folder, ready to be used in **Furniture Animations** or **Free Pose**.
-* **Load JSON:** Select an existing `.json` file from the list and load it back into the timeline to tweak poses, adjust timing, or create variations.
+* **Save JSON:** Enter a unique animation name in the export field and click **Save**. Animation Studio saves the **currently selected character track** and generates **two files** with the same name in the plugin's animations folder:
+  * **`<Name>.json`** — the animation data (bone transforms, deltas, frame timings, easing/Bezier curves, and hand props).
+  * **`<Name>.png`** — an automatic thumbnail preview screenshot so your animation appears with an icon in the **Free Pose** and **Furniture Animations** selection menus.
+* **Load JSON:** Select an existing `.json` file from the list and load it back into the active character's timeline to tweak poses, adjust timing, or create variations.
+
+**Multi-Character Scenes:** If you are animating multiple characters on separate tracks (and previewing them together with **Play All**), select each character track one by one and save each animation under its own name.
 
 ---
 
