@@ -461,16 +461,19 @@ namespace AnimationStudio
             GUILayout.BeginVertical(GUI.skin.box, GUILayout.Width(680), GUILayout.ExpandHeight(true));
             // Кнопки управления кадрами
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button("+ Capture Frame", GUILayout.Width(120)))
+            if (GUILayout.Button("+ Append Frame", GUILayout.Width(120)))
                 _session.CaptureNewFrame();
             GUI.enabled = _session.SelectedIndex >= 0;
-            if (GUILayout.Button("Insert After", GUILayout.Width(90)))
+            if (GUILayout.Button("+ Frame After", GUILayout.Width(90)))
                 _session.CaptureNewFrame(_session.SelectedIndex);
             if (GUILayout.Button("Update Pose", GUILayout.Width(90)))
                 _session.UpdateSelectedFrame();
             if (GUILayout.Button("Delete", GUILayout.Width(65)))
                 _session.DeleteSelectedFrame();
             GUI.enabled = true;
+
+            GUILayout.Space(8);
+            _session.LockAnchor = GUILayout.Toggle(_session.LockAnchor, "Lock Anchor", GUILayout.Width(95));
 
             // Счётчик длительности анимации
             int totalFrames = 0;

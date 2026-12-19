@@ -39,6 +39,7 @@ namespace AnimationStudio
         public Vector3 AnchorPos;
         public Vector3 AnchorRot;
         public bool HasAnchor;
+        public bool LockAnchor = false;
         public string RightHandProp = string.Empty;
         public string LeftHandProp = string.Empty;
         public string RightHandTransform = string.Empty;
@@ -156,6 +157,18 @@ namespace AnimationStudio
             set => ActiveTrack.HasAnchor = value;
         }
 
+        public bool LockAnchor
+        {
+            get => ActiveTrack != null && ActiveTrack.LockAnchor;
+            set
+            {
+                if (ActiveTrack != null)
+                {
+                    ActiveTrack.LockAnchor = value;
+                }
+            }
+        }
+
         private readonly AnchorGizmoMarker _anchorMarker = new AnchorGizmoMarker();
         private string SaveFolder => Path.Combine(Paths.PluginPath, "PoseAnimations");
 
@@ -265,11 +278,12 @@ namespace AnimationStudio
                 _hasAnchor = true;
             }
 
-            // На Кадре 0 (или когда кадров еще нет) и не на воспроизведении — крест автоматически следует за куклой
-            if (!IsPlaying && SelectedIndex <= 0)
+            // На Кадре 0 (или до записи кадров) обновляем якорь, только если якорь не зафиксирован (LockAnchor == false)
+            if (!IsPlaying && SelectedIndex <= 0 && !LockAnchor)
             {
                 _anchorPos = ActiveCharacter.transform.localPosition;
                 _anchorRot = ActiveCharacter.transform.localEulerAngles;
+                _hasAnchor = true;
             }
 
             // Отрисовываем крест в мировых координатах (учитывая возможного родителя персонажа)
@@ -287,9 +301,12 @@ namespace AnimationStudio
 
             if (Keyframes.Count == 0)
             {
-                _anchorPos = ActiveCharacter.transform.localPosition;
-                _anchorRot = ActiveCharacter.transform.localEulerAngles;
-                _hasAnchor = true;
+                if (!LockAnchor)
+                {
+                    _anchorPos = ActiveCharacter.transform.localPosition;
+                    _anchorRot = ActiveCharacter.transform.localEulerAngles;
+                    _hasAnchor = true;
+                }
 
                 if (string.IsNullOrWhiteSpace(RightHandProp) && string.IsNullOrWhiteSpace(LeftHandProp))
                 {
@@ -318,7 +335,7 @@ namespace AnimationStudio
 
             var prev = Keyframes[SelectedIndex];
 
-            if (SelectedIndex == 0)
+            if (SelectedIndex == 0 && !LockAnchor)
             {
                 _anchorPos = ActiveCharacter.transform.localPosition;
                 _anchorRot = ActiveCharacter.transform.localEulerAngles;
@@ -329,6 +346,17 @@ namespace AnimationStudio
             updated.frames = prev.frames;
             updated.easeMode = prev.easeMode;
             updated.bezier = prev.bezier != null ? (float[])prev.bezier.Clone() : null;
+
+            if (SelectedIndex == 0 && LockAnchor)
+            {
+                Vector3 posShift = updated.rootPos - prev.rootPos;
+                Vector3 rotShift = updated.rootRot - prev.rootRot;
+                for (int i = 1; i < Keyframes.Count; i++)
+                {
+                    Keyframes[i].rootPos += posShift;
+                    Keyframes[i].rootRot += rotShift;
+                }
+            }
 
             Keyframes[SelectedIndex] = updated;
             SelectAndSnap(SelectedIndex);
@@ -348,11 +376,11 @@ namespace AnimationStudio
 
             var data = BuildPoseAnimationData(ActiveTrack, ActiveFilter, bypassFilter: true);
 
-            if (_hasAnchor)
+            /* if (_hasAnchor)
             {
                 data.startPos = ToArr(_anchorPos);
                 data.startRot = ToArr(_anchorRot);
-            }
+            } */
 
             FurnitureAnimAPI.StartPreview(ActiveCharacter, data, 1.0f);
             IsPlaying = true;
@@ -379,11 +407,11 @@ namespace AnimationStudio
                 if (cc == null || !cc.gameObject.activeInHierarchy || track.Keyframes.Count < 2)
                     continue;
                 var data = BuildPoseAnimationData(track, ActiveFilter, bypassFilter: true);
-                if (track.HasAnchor)
+                /* if (track.HasAnchor)
                 {
                     data.startPos = ToArr(track.AnchorPos);
                     data.startRot = ToArr(track.AnchorRot);
-                }
+                } */
                 FurnitureAnimAPI.StartPreview(cc, data, 1.0f);
                 track.IsPlaying = true;
             }
@@ -404,11 +432,11 @@ namespace AnimationStudio
             if (Keyframes.Count < 2) return;
             Directory.CreateDirectory(SaveFolder);
             var data = BuildPoseAnimationData(ActiveTrack, ActiveFilter, bypassFilter: false);
-            if (_hasAnchor)
+            /* if (_hasAnchor)
             {
                 data.startPos = ToArr(_anchorPos);
                 data.startRot = ToArr(_anchorRot);
-            }
+            } */
             string safeName = string.IsNullOrWhiteSpace(AnimationName) ? "CustomAnim" : AnimationName.Trim();
             string path = Path.Combine(SaveFolder, safeName + ".json");
             string pngPath = Path.Combine(SaveFolder, safeName + ".png");
