@@ -157,7 +157,7 @@ namespace AnimationStudio
         {
             GUILayout.BeginHorizontal(GUI.skin.box);
 
-            GUILayout.Label("Имя:", GUILayout.Width(35));
+            GUILayout.Label("Name:", GUILayout.Width(35));
             _session.AnimationName = GUILayout.TextField(_session.AnimationName, GUILayout.Width(145));
 
             string targetName = _session.ActiveCharacter != null ? _session.ActiveCharacter.name : "None";
@@ -327,15 +327,15 @@ namespace AnimationStudio
             }
             // Верхняя панель поиска и закрытия галереи
             GUILayout.BeginHorizontal(GUI.skin.box);
-            GUILayout.Label("Поиск:", GUILayout.Width(48));
+            GUILayout.Label("Search:", GUILayout.Width(48));
             _loadSearchFilter = GUILayout.TextField(_loadSearchFilter, GUILayout.Width(240));
             if (GUILayout.Button("✕", GUILayout.Width(24)))
             {
                 _loadSearchFilter = string.Empty;
             }
             GUILayout.FlexibleSpace();
-            GUILayout.Label($"Всего: {_cachedJsonFiles.Length}", GUILayout.Width(80));
-            if (GUILayout.Button("Закрыть", GUILayout.Width(80)))
+            GUILayout.Label($"Total: {_cachedJsonFiles.Length}", GUILayout.Width(80));
+            if (GUILayout.Button("Close", GUILayout.Width(80)))
             {
                 CloseLoadGallery();
                 GUILayout.EndHorizontal();
@@ -420,7 +420,7 @@ namespace AnimationStudio
             {
                 _session.FilterConfig.ResetCurrentToDefault();
             }
-            if (GUILayout.Button("Закрыть", GUILayout.Width(80)))
+            if (GUILayout.Button("Close", GUILayout.Width(80)))
             {
                 _showBoneListsPopup = false;
                 GUILayout.EndHorizontal();
@@ -534,8 +534,8 @@ namespace AnimationStudio
             if (idx <= 0 || idx >= _session.Keyframes.Count)
             {
                 GUILayout.Label(idx == 0
-                ? "Frame 0 — стартовая поза.\nВыберите Delta 1..N для настройки перехода."
-                : "Нажмите '+ Capture Frame', чтобы записать стартовую позу.");
+                ? "Frame 0 — starting pose.\nSelect Delta 1..N to configure transition."
+                : "Click '+ Append Frame', to record the starting pose.");
                 GUILayout.EndVertical();
                 return;
             }
