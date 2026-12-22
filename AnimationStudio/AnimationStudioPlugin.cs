@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace AnimationStudio
 {
-    [BepInPlugin("com.lorifel007.animationstudio", "Animation Studio", "0.1.11")]
+    [BepInPlugin("com.lorifel007.animationstudio", "Animation Studio", "1.0.0")]
     [BepInDependency("com.lorifel007.furnitureanimations", BepInDependency.DependencyFlags.HardDependency)]
     public class AnimationStudioPlugin : BaseUnityPlugin
     {
@@ -57,22 +57,6 @@ namespace AnimationStudio
             // BoneFilterConfig.Load();
 
             Log.LogInfo($"[AnimationStudio] Loaded in sleep mode. Press {ToggleWindowKey.Value} in Free Pose to open studio.");
-        }
-
-        private static void TraceCrash(string step)
-        {
-            string line = $"[{DateTime.Now:HH:mm:ss.fff}] {step}\n";
-            System.IO.File.AppendAllText(System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "studio_trace.txt"), line);
-        }
-
-        private void EnsureInitialized()
-        {
-            if (Session != null && _windowUI != null) return;
-            TraceCrash("1. Before new StudioSession()");
-            Session = new StudioSession();
-            TraceCrash("2. After new StudioSession(), before new StudioWindowUI()");
-            _windowUI = new StudioWindowUI(Session);
-            TraceCrash("3. After new StudioWindowUI()");
         }
 
         private void Update()
@@ -186,9 +170,7 @@ namespace AnimationStudio
 
             if (_windowUI == null || !_windowUI.IsVisible) return;
 
-            TraceCrash("8. Before _windowUI.Draw()");
             _windowUI.Draw();
-            TraceCrash("9. After _windowUI.Draw()");
 
             if (_windowUI.IsMouseOverUI && Event.current != null)
             {

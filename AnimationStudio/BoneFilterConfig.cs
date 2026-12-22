@@ -1,5 +1,6 @@
 ﻿using Newtonsoft.Json;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
@@ -81,42 +82,9 @@ namespace AnimationStudio
 
                     if (cfg != null && cfg.Profiles != null && cfg.Profiles.Count > 0)
                     {
-                        // Auto-upgrade old config format if GreyGroups was empty
-                        if (cfg.CurrentProfile.GreyGroups == null || cfg.CurrentProfile.GreyGroups.Count == 0)
+                        if (cfg.CurrentProfile.GreyGroups == null)
                         {
-                            cfg.Profiles[cfg.ActiveProfileIndex] = CreateDefaultProfile();
-                            cfg.Save();
-                        }
-                        else if (!cfg.CurrentProfile.GreyGroups.Exists(g => g != null && g.GroupName == "weapon_sockets"))
-                        {
-                            cfg.CurrentProfile.BlackList?.RemoveAll(b =>
-                                b == "rh weapon" || b == "rh spear" || b == "rh polearm" || b == "rh staff" ||
-                                b == "lh weapon" || b == "lh shield" || b == "lh bow" || b == "lh dagger" ||
-                                b == "back weapon" || b == "hip weapon" || b == "quiver" || b == "bow holster");
-
-                            cfg.CurrentProfile.GreyGroups.Add(new BoneGroupEntry
-                            {
-                                GroupName = "weapon_sockets",
-                                Enabled = false,
-                                Bones = new List<string>
-                              {
-                                  "rh", "lh", "shield hand loc", "bow hand loc", "rh axe", "rh spear", "rh twohand", "rh jav",
-                                  "back weapon", "hip weapon", "quiver", "bow holster"
-                              }
-                            });
-                            cfg.Save();
-                        }
-
-                        // Дедупликация GreyGroups по GroupName (лечит дубликаты от ObjectCreationHandling.Auto)
-                        if (cfg.CurrentProfile.GreyGroups != null)
-                        {
-                            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                            int removed = cfg.CurrentProfile.GreyGroups.RemoveAll(
-                                g => g == null || string.IsNullOrEmpty(g.GroupName) || !seen.Add(g.GroupName));
-                            if (removed > 0)
-                            {
-                                cfg.Save();
-                            }
+                            cfg.CurrentProfile.GreyGroups = new List<BoneGroupEntry>();
                         }
 
                         return cfg;
@@ -279,12 +247,13 @@ namespace AnimationStudio
                         Enabled = false,
                         Bones = new List<string>
                         {
-                            "rh", "lh", "shield hand loc", "bow hand loc", "rh axe", "rh spear", "rh twohand", "rh jav"
+                            "rh", "lh", "shield hand loc", "bow hand loc", "rh axe", "rh spear", "rh twohand", "rh jav",
+                            "back weapon", "hip weapon", "quiver", "bow holster"
                         }
                     }
-
                 }
             };
         }
     }
 }
+
